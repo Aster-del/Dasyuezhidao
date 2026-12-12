@@ -18,10 +18,22 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
     setLoading(false);
     if (error) {
-      setError("帳號或密碼錯誤");
+      const msg = (error.message || "").toLowerCase();
+      if (msg.includes("invalid login credentials")) {
+        setError("帳號不存在或密碼不正確。請確認 Email 是否為在 Supabase 建立後台帳號時用的那一個，或點下方「忘記密碼？」重設密碼。");
+      } else if (msg.includes("email not confirmed")) {
+        setError("這個帳號尚未確認（Email not confirmed）。請到 Supabase 後台 → Authentication → Users，確認該帳號存在並已確認，或重新建立帳號時勾選 Auto Confirm User。");
+      } else if (msg.includes("rate limit") || msg.includes("too many")) {
+        setError("嘗試次數太多，暫時被限制登入。請等幾分鐘後再試。");
+      } else {
+        setError("登入失敗：" + error.message);
+      }
       return;
     }
     router.push("/admin/dashboard");
@@ -32,7 +44,7 @@ export default function AdminLoginPage() {
     setResetLoading(true);
     setError("");
     // 不論帳號是否存在都顯示相同訊息，避免洩漏帳號資訊
-    await supabase.auth.resetPasswordForEmail(email.trim(), {
+    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo: window.location.origin + "/admin/reset",
     });
     setResetLoading(false);
