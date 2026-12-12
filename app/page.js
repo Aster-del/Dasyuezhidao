@@ -34,8 +34,22 @@ export default function CustomerPage() {
         supabase.from("option_choices").select("*").order("sort_order"),
         supabase.from("dish_option_groups").select("*"),
       ]);
-      // 資料庫菜單尚未更新為真實菜單（99 道）時，先用內建菜單顯示
-      const dbReady = (d.data || []).length >= 90;
+      // 只有資料庫菜單確實是明明德真實菜單時才用資料庫版；
+      // 若混有舊範例菜（例如錯誤的湯類），改用內建正確菜單。
+      const dbDishes = d.data || [];
+      const hasDish = (name, price) =>
+        dbDishes.some((dish) => dish.name === name && Number(dish.price) === price);
+      const sampleDishNames = ["味噌湯", "貢丸湯", "紫菜蛋花湯"];
+      const dbReady =
+        dbDishes.length >= 90 &&
+        hasDish("涮片羊肉爐", 420) &&
+        hasDish("蛤仔湯", 50) &&
+        hasDish("蚵仔湯", 70) &&
+        hasDish("鮮魚湯", 90) &&
+        hasDish("當歸羊肉湯", 100) &&
+        hasDish("當歸羊骨湯(限量)", 90) &&
+        hasDish("牛肉湯", 120) &&
+        !dbDishes.some((dish) => sampleDishNames.includes(dish.name));
       const cats = dbReady ? c.data : FALLBACK_CATEGORIES;
       setCategories(cats);
       setDishes(dbReady ? d.data : FALLBACK_DISHES);
