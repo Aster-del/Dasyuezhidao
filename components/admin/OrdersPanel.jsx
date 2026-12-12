@@ -6,11 +6,12 @@ import { supabase } from "../../lib/supabaseClient";
 const STATUS_LABEL = {
   pending: "待處理",
   preparing: "製作中",
+  ready: "可取餐",
   completed: "已完成",
   cancelled: "已取消",
 };
 
-const STATUS_FLOW = ["pending", "preparing", "completed"];
+const STATUS_FLOW = ["pending", "preparing", "ready", "completed"];
 const PAYMENT_LABEL = { cash: "現金", transfer: "現場轉帳" };
 const ORDER_TYPE_LABEL = {
   dine_in: "內用",
@@ -97,7 +98,7 @@ export default function OrdersPanel() {
   return (
     <div>
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {["pending", "preparing", "completed", "cancelled", "all"].map((key) => (
+        {["pending", "preparing", "ready", "completed", "cancelled", "all"].map((key) => (
           <button
             key={key}
             onClick={() => setFilter(key)}
@@ -122,11 +123,11 @@ export default function OrdersPanel() {
               flashId === order.id ? "border-clay ring-2 ring-clay/40" : "border-line"
             }`}
           >
-            {/* 頂部：姓名、電話、時間、金額 */}
+            {/* 頂部：姓氏、電話、時間、金額 */}
             <div className="flex justify-between items-start mb-1">
               <div>
                 <p className="font-semibold text-ink">
-                  {order.customer_name} · {order.customer_phone}
+                  {order.customer_name} · {order.customer_phone} · 取餐號碼 {String(order.id).slice(0, 6).toUpperCase()}
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-1">
                   <span className="text-xs bg-line text-ink/70 px-2 py-0.5 rounded-full">

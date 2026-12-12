@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "點餐系統",
-  description: "線上點餐 - 顧客下單與店家後台",
+  title: "明明德現炒美食｜線上點餐",
+  description: "明明德現炒美食線上點餐（嘉義縣民雄鄉大學路1995號）",
 };
 
 export default function RootLayout({ children }) {

@@ -5,6 +5,8 @@ import { supabase } from "../lib/supabaseClient";
 import CustomizeModal from "../components/customer/CustomizeModal";
 import CartPanel from "../components/customer/CartPanel";
 import CheckoutModal from "../components/customer/CheckoutModal";
+import OrderLookupModal, { OrderStatusList } from "../components/customer/OrderLookup";
+import { STORE, FALLBACK_CATEGORIES, FALLBACK_DISHES, FALLBACK_OPTION_GROUPS, FALLBACK_OPTION_CHOICES } from "../lib/menuData";
 
 export default function CustomerPage() {
   const [categories, setCategories] = useState([]);
@@ -21,6 +23,7 @@ export default function CustomerPage() {
   const [showCart, setShowCart] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [showLookup, setShowLookup] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -31,18 +34,22 @@ export default function CustomerPage() {
         supabase.from("option_choices").select("*").order("sort_order"),
         supabase.from("dish_option_groups").select("*"),
       ]);
-      setCategories(c.data || []);
-      setDishes(d.data || []);
-      setOptionGroups(og.data || []);
-      setOptionChoices(oc.data || []);
-      setDishOptionGroups(dog.data || []);
-      if (c.data && c.data.length > 0) setActiveCategoryId(c.data[0].id);
+      // 資料庫菜單尚未更新為真實菜單（99 道）時，先用內建菜單顯示
+      const dbReady = (d.data || []).length >= 90;
+      const cats = dbReady ? c.data : FALLBACK_CATEGORIES;
+      setCategories(cats);
+      setDishes(dbReady ? d.data : FALLBACK_DISHES);
+      setOptionGroups(dbReady && (og.data || []).length > 0 ? og.data : FALLBACK_OPTION_GROUPS);
+      setOptionChoices(dbReady && (oc.data || []).length > 0 ? oc.data : FALLBACK_OPTION_CHOICES);
+      setDishOptionGroups(dbReady ? dog.data || [] : []);
+      if (cats.length > 0) setActiveCategoryId(cats[0].id);
       setLoading(false);
     }
     load();
   }, []);
 
   function groupsForDish(dish) {
+    if (dish.name === "白飯" || dish.name === "荷包蛋") return [];
     const overrideIds = dishOptionGroups
       .filter((row) => row.dish_id === dish.id)
       .map((row) => row.group_id);
@@ -112,12 +119,18 @@ export default function CustomerPage() {
 
     return (
       <div className="min-h-screen flex items-center justify-center px-6">
-        <div className="text-center max-w-sm">
+        <div className="text-center max-w-md w-full py-10">
           <h1 className="font-display text-3xl text-ink mb-2">訂單已送出</h1>
           <p className="text-ink/60 mb-2">{orderTypeLabel}</p>
+          <p className="text-ink/60 mb-2">
+            取餐號碼 <span className="font-bold text-ink">{String(completedOrder.id).slice(0, 6).toUpperCase()}</span>
+          </p>
           <p className="text-ink/60 mb-6">
             請以{completedOrder.payment_method === "cash" ? "現金" : "轉帳"}現場付款，感謝您的光臨！
           </p>
+          <div className="text-left mb-6">
+            <OrderStatusList phone={completedOrder.customer_phone} highlightId={completedOrder.id} />
+          </div>
           <button
             onClick={() => setCompletedOrder(null)}
             className="bg-clay text-cream rounded-full px-6 py-3 font-semibold"
@@ -132,8 +145,19 @@ export default function CustomerPage() {
   return (
     <div className="min-h-screen pb-24">
       <header className="bg-ink text-cream px-5 py-6">
-        <h1 className="font-display text-2xl">今日菜單</h1>
-        <p className="text-cream/60 text-sm mt-1">點選餐點即可客製化內容</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl">{STORE.name}</h1>
+            <p className="text-cream/60 text-sm mt-1">{STORE.address}</p>
+            <p className="text-cream/60 text-sm">電話：{STORE.phone}</p>
+          </div>
+          <button
+            onClick={() => setShowLookup(true)}
+            className="shrink-0 bg-cream text-ink rounded-full px-4 py-2 text-sm font-semibold"
+          >
+            查詢訂單
+          </button>
+        </div>
       </header>
 
       {/* 搜尋欄 */}
@@ -216,6 +240,8 @@ export default function CustomerPage() {
           onCheckout={() => { setShowCart(false); setShowCheckout(true); }}
         />
       )}
+
+      {showLookup && <OrderLookupModal onClose={() => setShowLookup(false)} />}
 
       {showCheckout && (
         <CheckoutModal

@@ -8,7 +8,7 @@ function validatePhone(phone) {
 }
 
 export default function CheckoutModal({ items, onClose, onSuccess }) {
-  const [name, setName] = useState("");
+  const [surname, setSurname] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -30,7 +30,7 @@ export default function CheckoutModal({ items, onClose, onSuccess }) {
   }
 
   async function handleSubmit() {
-    if (!name.trim()) { setError("請填寫姓名"); return; }
+    if (!surname.trim()) { setError("請填寫姓氏"); return; }
     if (!phone.trim()) { setError("請填寫電話"); return; }
     if (!validatePhone(phone)) { setError("電話格式不正確，請輸入 09 開頭的 10 碼手機號碼"); return; }
     if (orderType === "dine_in" && !tableNumber.trim()) { setError("請填寫桌號"); return; }
@@ -46,42 +46,46 @@ export default function CheckoutModal({ items, onClose, onSuccess }) {
     } catch { /* 抓不到 IP 就空著，不影響送出 */ }
 
     try {
-      const { data: order, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          customer_name: name.trim(),
-          customer_phone: phone.trim(),
-          payment_method: paymentMethod,
-          order_type: orderType,
-          table_number: orderType === "dine_in" ? tableNumber.trim() : "",
-          total_price: total,
-          customer_ip: customerIp,
-        })
-        .select()
-        .single();
-
+      // 自產 UUID 且 insert 後不 .select() 讀回，避免 anon 無 SELECT 權限觸發 RLS 42501
+      const orderId = crypto.randomUUID();
+      const cleanPhone = phone.replace(/\D/g, "");
+      const { error: orderError } = await supabase.from("orders").insert({
+        id: orderId,
+        customer_name: surname.trim(),
+        customer_phone: cleanPhone,
+        payment_method: paymentMethod,
+        order_type: orderType,
+        table_number: orderType === "dine_in" ? tableNumber.trim() : "",
+        total_price: total,
+        customer_ip: customerIp,
+        status: "pending",
+      });
       if (orderError) throw orderError;
+      const order = { id: orderId, customer_phone: cleanPhone, order_type: orderType, payment_method: paymentMethod, table_number: tableNumber.trim(), total_price: total };
 
       for (const item of items) {
-        const { data: orderItem, error: itemError } = await supabase
-          .from("order_items")
-          .insert({
-            order_id: order.id,
-            dish_id: item.dish_id,
-            dish_name: item.dish_name,
-            unit_price: item.unit_price,
-            quantity: item.quantity,
-            note: item.note || "",
-            subtotal: item.subtotal,
-          })
-          .select()
-          .single();
-
+        const itemId = crypto.randomUUID();
+        const row = {
+          id: itemId,
+          order_id: orderId,
+          dish_id: item.dish_id,
+          dish_name: item.dish_name,
+          unit_price: item.unit_price,
+          quantity: item.quantity,
+          note: item.note || "",
+          subtotal: item.subtotal,
+        };
+        let { error: itemError } = await supabase.from("order_items").insert(row);
+        // 菜單 seed 尚未執行時，內建菜單的 dish_id 在資料庫不存在，改以 null 重試
+        if (itemError && itemError.code === "23503") {
+          ({ error: itemError } = await supabase.from("order_items").insert({ ...row, dish_id: null }));
+        }
         if (itemError) throw itemError;
 
         if (item.options.length > 0) {
           const rows = item.options.map((o) => ({
-            order_item_id: orderItem.id,
+            id: crypto.randomUUID(),
+            order_item_id: itemId,
             group_name: o.group_name,
             choice_label: o.choice_label,
             extra_price: o.extra_price,
@@ -146,14 +150,14 @@ export default function CheckoutModal({ items, onClose, onSuccess }) {
             </div>
           )}
 
-          {/* 姓名 */}
+          {/* 姓氏 */}
           <div>
-            <label className="text-sm font-semibold text-ink mb-1 block">姓名</label>
+            <label className="text-sm font-semibold text-ink mb-1 block">姓氏（必填）</label>
             <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
               className="w-full rounded-lg border border-line bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-clay/40"
-              placeholder="您的姓名"
+              placeholder="例如：陳"
             />
           </div>
 
