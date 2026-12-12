@@ -39,9 +39,13 @@ export default function CustomerPage() {
       const dbDishes = d.data || [];
       const hasDish = (name, price) =>
         dbDishes.some((dish) => dish.name === name && Number(dish.price) === price);
-      const sampleDishNames = ["味噌湯", "貢丸湯", "紫菜蛋花湯"];
+      const sampleDishNames = ["味噌湯", "貢丸湯", "紫菜蛋花湯", "什錦炒/湯麵", "沙茶牛/羊肉米粉"];
       const dbReady =
-        dbDishes.length >= 90 &&
+        dbDishes.length >= 101 &&
+        hasDish("什錦炒麵", 90) &&
+        hasDish("什錦湯麵", 90) &&
+        hasDish("沙茶牛肉米粉", 95) &&
+        hasDish("沙茶羊肉米粉", 95) &&
         hasDish("涮片羊肉爐", 420) &&
         hasDish("蛤仔湯", 50) &&
         hasDish("蚵仔湯", 70) &&
